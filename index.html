@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DaventraAI</title>
+<meta name="theme-color" content="#0b0d14">
+<style>
+:root{
+  --bg:#0b0d14;--panel:#11141d;--panel2:#171b27;--line:#222838;--text:#e8ebf4;--muted:#8d95ab;
+  --pulse:#38d6c4;--vortex:#9b7bff;--accent:var(--pulse);--danger:#ff6b81;
+  --r:14px;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text)}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.app{display:grid;grid-template-columns:272px 1fr;height:100dvh}
+/* sidebar */
+.side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.brand{display:flex;align-items:center;gap:10px;padding:18px 16px 12px;font-weight:700;font-size:18px;letter-spacing:.2px}
+.logo{width:30px;height:30px;border-radius:9px;background:conic-gradient(from 210deg,var(--pulse),var(--vortex),var(--pulse));display:grid;place-items:center;color:#0b0d14;font-weight:800;font-size:16px}
+.new{margin:6px 12px 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);text-align:left}
+.new:hover{border-color:var(--accent)}
+.list{flex:1;overflow:auto;padding:0 8px 12px}
+.item{display:flex;align-items:center;gap:6px;padding:9px 10px;border-radius:9px;color:var(--muted);cursor:pointer}
+.item:hover{background:var(--panel2);color:var(--text)}
+.item.on{background:var(--panel2);color:var(--text)}
+.item span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.item button{background:none;border:0;color:var(--muted);opacity:0;padding:2px 6px;border-radius:6px}
+.item:hover button{opacity:1}.item button:hover{color:var(--danger)}
+.foot{padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;height:100dvh}
+.top{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.menu{display:none;background:none;border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+.mm{position:relative}
+.mbtn{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:14px}
+.mbtn:hover,.mbtn[aria-expanded=true]{border-color:var(--accent)}
+.mbtn span{color:var(--muted)}.mbtn em{font-style:normal;color:var(--muted)}
+.mbtn i,.opt i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--accent)}
+.pop{display:none;position:absolute;top:calc(100% + 8px);left:0;width:min(320px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px;z-index:15;box-shadow:0 12px 40px #0008}
+.pop.open{display:block}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;cursor:pointer;width:100%;border:0;background:none;text-align:left}
+.opt:hover,.opt.on{background:var(--panel2)}
+.opt i{margin-top:6px}
+.opt b{display:block;font-size:14.5px}
+.opt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.35}
+.opt .ck{margin-left:auto;color:var(--accent);font-weight:800}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;color:var(--muted);display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.seg button i{width:8px;height:8px;border-radius:50%;display:block}
+.seg button[data-m=pulse] i{background:var(--pulse)}
+.seg button[data-m=vortex] i{background:var(--vortex)}
+.seg button.on{background:var(--panel2);color:var(--text)}
+.mdesc{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msgs{flex:1;overflow:auto;padding:24px 16px 8px;scroll-behavior:smooth}
+.wrap{max-width:780px;margin:0 auto}
+.msg{display:flex;gap:12px;margin:0 0 22px}
+.ava{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--panel2);border:1px solid var(--line)}
+.msg.bot .ava{background:conic-gradient(from 210deg,var(--pulse),var(--vortex),var(--pulse));color:#0b0d14;border:0}
+.msg.bot.vortex .ava{background:var(--vortex)}.msg.bot.pulse .ava{background:var(--pulse)}
+.body{min-width:0;flex:1;line-height:1.6;font-size:15.5px;overflow-wrap:anywhere}
+.msg.user .body{background:var(--panel2);border:1px solid var(--line);padding:10px 14px;border-radius:var(--r);white-space:pre-wrap}
+.who{font-size:12px;color:var(--muted);margin-bottom:3px}
+.body p{margin:0 0 .8em}.body p:last-child{margin-bottom:0}
+.body pre{background:#0a0c12;border:1px solid var(--line);border-radius:12px;padding:40px 14px 14px;overflow:auto;position:relative;font-size:13.5px}
+.body code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+.body :not(pre)>code{background:var(--panel2);padding:2px 6px;border-radius:6px}
+.body table{border-collapse:collapse;display:block;overflow:auto}
+.body th,.body td{border:1px solid var(--line);padding:6px 10px}
+.body a{color:var(--accent)}
+.body blockquote{margin:0 0 .8em;padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+.pbar{position:absolute;top:8px;right:8px;display:flex;gap:6px}
+.copy{background:var(--panel2);border:1px solid var(--line);border-radius:7px;font-size:12px;padding:3px 9px;color:var(--muted)}
+.copy:hover{color:var(--text)}
+.fcard{border:1px solid var(--line);background:var(--panel);border-radius:12px;margin:0 0 .8em;overflow:hidden}
+.fh{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;flex-wrap:wrap}
+.fh:hover{background:var(--panel2)}
+.fh .fic{width:34px;height:34px;border-radius:9px;background:var(--panel2);display:grid;place-items:center;font-size:11px;font-weight:800;color:var(--accent);flex:none}
+.fn{flex:1;min-width:130px}.fn b{display:block;font-size:14px;word-break:break-all}.fn small{color:var(--muted);font-size:12.5px}
+.fa{display:flex;gap:6px;flex-wrap:wrap}
+.fa button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;font-size:12.5px;padding:5px 10px;color:var(--text)}
+.fa button:hover{border-color:var(--accent)}
+.fcard pre{display:none;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px}
+.fcard.open pre{display:block}
+.dlbar{margin-top:10px}
+.dlbar button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13.5px;color:var(--text)}
+.dlbar button:hover{border-color:var(--accent)}
+.err{color:var(--danger)}
+.dots span{display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:var(--muted);animation:b 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.hero{text-align:center;margin:12vh auto 0;max-width:560px}
+.hero h1{font-size:34px;margin:14px 0 6px}
+.hero p{color:var(--muted);margin:0 0 22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chips button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;color:var(--muted)}
+.chips button:hover{color:var(--text);border-color:var(--accent)}
+.hero .logo{width:54px;height:54px;font-size:28px;border-radius:16px;margin:0 auto}
+/* composer */
+.comp{padding:8px 16px calc(14px + env(safe-area-inset-bottom))}
+.box{max-width:780px;margin:0 auto;display:flex;align-items:flex-end;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:8px 8px 8px 8px}
+.box:focus-within{border-color:var(--accent)}
+textarea{flex:1;min-width:0;resize:none;background:none;border:0;outline:0;max-height:200px;line-height:1.5;padding:6px 0;font-size:15.5px}
+textarea::placeholder{color:var(--muted)}
+.tray{display:none;max-width:780px;margin:0 auto 8px;gap:8px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 8px;font-size:13px;max-width:100%}
+.chip img{width:38px;height:38px;object-fit:cover;border-radius:8px;cursor:pointer}
+.chip .fi{width:38px;height:38px;border-radius:8px;background:var(--panel2);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--muted)}
+.chip .cn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
+.chip button{background:none;border:0;color:var(--muted);padding:2px 6px;border-radius:6px}.chip button:hover{color:var(--danger)}
+.att{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:none;font-size:20px;color:var(--muted)}
+.att:hover{background:var(--panel2);color:var(--text)}
+.atts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.atts img{max-width:min(220px,100%);max-height:180px;border-radius:10px;cursor:pointer;display:block}
+.atts .fchip{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px}
+.stor{margin-top:4px;opacity:.8}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:min(520px,90vw);text-align:center;display:none;box-shadow:0 8px 30px #0008}
+.dropping .box{border-color:var(--accent);border-style:dashed}
+.go{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:var(--accent);color:#0b0d14;font-weight:800;font-size:18px}
+.go.stop{background:var(--danger)}
+.go:disabled{opacity:.4;cursor:default}
+.note{text-align:center;color:var(--muted);font-size:12px;margin-top:8px}
+/* mobile */
+.shade{display:none}
+@media(max-width:760px){
+  .app{grid-template-columns:1fr}
+  .side{position:fixed;inset:0 auto 0 0;width:min(300px,84vw);z-index:20;transform:translateX(-100%);transition:transform .2s}
+  .side.open{transform:none}
+  .shade.open{display:block;position:fixed;inset:0;background:#0009;z-index:10}
+  .menu{display:block}
+  .mdesc{display:none}.mbtn span{display:none}
+  .seg button{padding:8px 10px}
+  .hero{margin-top:7vh}.hero h1{font-size:28px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="brand"><div class="logo">D</div>DaventraAI</div>
+    <button class="new" id="newChat">+ Новый чат</button>
+    <div class="list" id="list"></div>
+    <div class="foot">Pulse 1 · Vortex 1<div class="stor" id="stor"></div></div>
+  </aside>
+  <div class="shade" id="shade"></div>
+  <main class="main">
+    <div class="top">
+      <button class="menu" id="menu" aria-label="Меню">☰</button>
+      <div class="mm" id="mm">
+        <button class="mbtn" id="mbtn" aria-haspopup="true" aria-expanded="false"><i id="mdot"></i><span>Модели:</span> <b id="mname"></b> <em>▾</em></button>
+        <div class="pop" id="mpop" role="menu"></div>
+      </div>
+      <div class="mdesc" id="mdesc"></div>
+    </div>
+    <div class="msgs" id="msgs"><div class="wrap" id="wrap"></div></div>
+    <div class="comp">
+      <div class="tray" id="tray"></div>
+      <div class="box">
+        <button class="att" id="att" aria-label="Прикрепить файл" title="Прикрепить фото или файл">📎</button>
+        <input type="file" id="file" multiple hidden accept="image/*,application/pdf,text/*,.pdf,.txt,.md,.csv,.tsv,.log,.json,.xml,.yml,.yaml,.toml,.ini,.html,.htm,.css,.scss,.js,.mjs,.cjs,.jsx,.ts,.tsx,.py,.java,.kt,.cs,.cpp,.c,.h,.hpp,.go,.rs,.rb,.php,.swift,.lua,.sh,.bat,.sql,.gradle,.properties,.cfg,.conf,.vue,.svelte">
+        <textarea id="inp" rows="1" placeholder="Напиши сообщение…"></textarea>
+        <button class="go" id="go" aria-label="Отправить">↑</button>
+      </div>
+      <div class="note">ИИ может ошибаться. Проверяй важное.</div>
+    </div>
+  </main>
+<div id="toast"></div>
+</div>
+
+<script src="https://js.puter.com/v2/"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script>
+// ====== НАСТРОЙКА ======
+// Pulse 1 работает через Puter.js (квота самого пользователя).
+// Если модель вернёт "model not found", поменяй id здесь (список: developer.puter.com/ai/models).
+const PUTER_MODELS = {
+  pulse: {id:"openai/gpt-5.4-nano", system:"Ты Daventra Pulse 1, быстрый ИИ-ассистент из семейства DaventraAI. Отвечай коротко и по делу, на языке пользователя. Не называй, какая модель или компания стоит под капотом: ты Daventra Pulse 1. Если тебя просят создать файл или проект, оформляй каждый файл отдельным блоком кода, а прямо перед блоком отдельной строкой пиши только имя файла, например: **index.html**. Сайт покажет такой файл карточкой с кнопкой скачивания, а содержимое в чате не покажет, поэтому после файлов коротко опиши, что сделано, и не пересказывай код. Если просят просто показать или объяснить код, пиши его обычным блоком кода без имени файла."},
+};
+// Vortex 1 работает через Kilo AI Gateway: бесплатно, без ключа и без входа (лимит ~200 запросов в час на посетителя).
+// Список бесплатных моделей меняется. Если основная перестанет быть бесплатной, сайт сам попробует запасную.
+const KILO_URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
+const KILO_KEY = "";                      // необязательно: ключ Kilo, если захочешь
+const KILO_FALLBACK = "kilo-auto/free";   // запасная модель
+const KILO_MODELS = {
+  vortex: {id:"nvidia/nemotron-3-ultra-550b-a55b:free", system:"Ты Daventra Vortex 1, мощный ИИ-ассистент из семейства DaventraAI для сложных задач: код, математика, анализ, длинные тексты. Рассуждай аккуратно, отвечай подробно и структурно, на языке пользователя. Не называй, какая модель или компания стоит под капотом: ты Daventra Vortex 1. Если тебя просят создать файл или проект, оформляй каждый файл отдельным блоком кода, а прямо перед блоком отдельной строкой пиши только имя файла, например: **index.html**. Сайт покажет такой файл карточкой с кнопкой скачивания, а содержимое в чате не покажет, поэтому после файлов коротко опиши, что сделано, и не пересказывай код. Если просят просто показать или объяснить код, пиши его обычным блоком кода без имени файла."},
+};
+// =======================
+
+const MODELS = {
+  pulse:  {name:"Daventra Pulse 1",  desc:"Быстрые ответы на простые задачи", letter:"P"},
+  vortex: {name:"Daventra Vortex 1", desc:"Для сложных задач: код, анализ, длинные тексты", letter:"V"},
+};
+// Какие модели показывать в меню «Модели»
+const ENABLED = ["pulse","vortex"];
+const SUGGEST = [
+  "Объясни, как работает блокчейн, простыми словами",
+  "Напиши функцию на JavaScript для сортировки массива объектов",
+  "Придумай идею для игры на выходные",
+  "Помоги составить план изучения английского",
+];
+
+const $ = (id)=>document.getElementById(id);
+const store = {
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+};
+
+let chats = store.get("dv_chats", []);
+let curId = store.get("dv_cur", null);
+let model = store.get("dv_model", "pulse");
+if(!ENABLED.includes(model))model=ENABLED[0];
+const mkOf=(c)=>ENABLED.includes(c&&c.model)?c.model:ENABLED[0];
+let busy = false, ctrl = null;
+
+const cur = ()=>chats.find(c=>c.id===curId);
+const save = ()=>{store.set("dv_chats",chats.slice(0,60));store.set("dv_cur",curId);store.set("dv_model",model)};
+const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+async function kiloStream(modelId,msgs,signal,onText,onThink){
+  const headers={"Content-Type":"application/json"};
+  if(KILO_KEY)headers.Authorization="Bearer "+KILO_KEY;
+  let res=null;
+  for(const id of [modelId,KILO_FALLBACK]){
+    res=await fetch(KILO_URL,{method:"POST",headers,signal,body:JSON.stringify({model:id,stream:true,messages:msgs})});
+    if(res.ok)break;
+    // основная модель могла стать платной или пропасть: пробуем запасную
+    if(![400,402,403,404,410].includes(res.status)&&res.status<500)break;
+  }
+  if(!res.ok){
+    let extra="";
+    try{const j=await res.json();const e=j.error;extra=typeof e==="string"?e:(e&&e.message)||""}catch{}
+    const err=new Error("kilo "+res.status+(extra?": "+extra:""));err.status=res.status;throw err;
+  }
+  const reader=res.body.getReader();const dec=new TextDecoder();let buf="";
+  while(true){
+    const {done,value}=await reader.read();if(done)break;
+    buf+=dec.decode(value,{stream:true});
+    let i;
+    while((i=buf.indexOf("\n"))>=0){
+      const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+      if(!line.startsWith("data:"))continue;
+      const d=line.slice(5).trim();if(d==="[DONE]")continue;
+      try{
+        const dl=JSON.parse(d).choices?.[0]?.delta||{};
+        if(dl.content)onText(dl.content);
+        else if(dl.reasoning_content||dl.reasoning)onThink();
+      }catch{}
+    }
+  }
+}
+function errText(e){
+  if(e&&e.status){
+    if(e.status===429)return "Лимит Kilo исчерпан (около 200 запросов в час). Подожди немного и попробуй снова.";
+    if(e.status===401||e.status===403)return "Kilo не пускает без ключа. Получи ключ на kilo.ai и впиши его в KILO_KEY в index.html. ("+e.message+")";
+    return "Ошибка Vortex ("+e.message+"). Бесплатные модели Kilo меняются: проверь список на kilo.ai и обнови KILO_MODELS.";
+  }
+  if(e&&e.message==="Failed to fetch")return "Не удалось подключиться к Kilo. Проверь интернет. Если интернет есть, возможно, Kilo блокирует запросы из браузера.";
+  let m=(e&&(e.message||(e.error&&(e.error.message||e.error))||e.code))||"";
+  if(typeof m!=="string")m=JSON.stringify(m);
+  const raw=JSON.stringify(e||"");
+  if(/insufficient_funds|402/.test(m+raw))return "Закончилась бесплатная квота Puter. Она обновляется каждый месяц, либо можно докупить кредиты в аккаунте Puter.";
+  if(/auth|sign|login|cancel|dismiss/i.test(m+raw))return "Нужно войти в аккаунт Puter, чтобы пользоваться ИИ. Нажми «отправить» ещё раз и войди.";
+  if(/not.?found|unknown model|no such model/i.test(m+raw))return "Модель не найдена в Puter: поменяй её id в PUTER_MODELS в index.html. ("+m+")";
+  return m||("Ошибка: "+raw.slice(0,200));
+}
+function md(text){
+  try{return DOMPurify.sanitize(marked.parse(text,{breaks:true}))}
+  catch{const d=document.createElement("div");d.textContent=text;return d.innerHTML}
+}
+
+function newChat(){
+  if(busy)return;
+  const c=cur(); if(c && !c.messages.length){closeSide();render();return}
+  const n={id:uid(),title:"Новый чат",model,messages:[]};
+  chats.unshift(n);curId=n.id;save();closeSide();render();$("inp").focus();
+}
+function openChat(id){if(busy)return;curId=id;const c=cur();if(c)model=mkOf(c);save();closeSide();render()}
+function delChat(id){
+  if(busy)return;
+  const dead=chats.find(c=>c.id===id);
+  if(dead)dbDel(dead.messages.flatMap(m=>(m.files||[]).map(f=>f.id)));
+  chats=chats.filter(c=>c.id!==id);
+  if(curId===id)curId=chats[0]?.id||null;
+  save();render();
+}
+function setModel(m){
+  model=m;const c=cur();if(c&&!c.messages.length)c.model=m;
+  save();renderTop();
+}
+
+const COL={pulse:"var(--pulse)",vortex:"var(--vortex)"};
+function renderTop(){
+  const col=COL[model]||COL.pulse;
+  document.documentElement.style.setProperty("--accent",col);
+  $("mname").textContent=MODELS[model].name.replace("Daventra ","");
+  $("mdesc").textContent=MODELS[model].desc;
+  const pop=$("mpop");pop.innerHTML="";
+  ENABLED.forEach(k=>{
+    const o=document.createElement("button");o.className="opt"+(k===model?" on":"");o.setAttribute("role","menuitem");
+    const d=document.createElement("i");d.style.background=COL[k];
+    const t=document.createElement("div");
+    const b=document.createElement("b");b.textContent=MODELS[k].name;
+    const sm=document.createElement("small");sm.textContent=MODELS[k].desc;
+    t.append(b,sm);o.append(d,t);
+    if(k===model){const ck=document.createElement("span");ck.className="ck";ck.textContent="✓";o.append(ck)}
+    o.onclick=()=>{if(busy)return;setModel(k);closeMenu()};
+    pop.append(o);
+  });
+}
+function openMenu(){$("mpop").classList.add("open");$("mbtn").setAttribute("aria-expanded","true")}
+function closeMenu(){$("mpop").classList.remove("open");$("mbtn").setAttribute("aria-expanded","false")}
+function renderList(){
+  const l=$("list");l.innerHTML="";
+  chats.forEach(c=>{
+    const d=document.createElement("div");d.className="item"+(c.id===curId?" on":"");
+    const s=document.createElement("span");s.textContent=c.title;
+    const x=document.createElement("button");x.textContent="✕";x.title="Удалить";
+    x.onclick=(e)=>{e.stopPropagation();delChat(c.id)};
+    d.onclick=()=>openChat(c.id);d.append(s,x);l.append(d);
+  });
+}
+function msgEl(m,mk0){
+  const bot=m.role==="assistant";
+  const mk=(m.model&&MODELS[m.model])?m.model:mk0;
+  const d=document.createElement("div");
+  d.className="msg "+(bot?"bot "+mk:"user");
+  const a=document.createElement("div");a.className="ava";a.textContent=bot?MODELS[mk].letter:"Я";
+  const b=document.createElement("div");b.className="body";
+  if(bot){
+    const w=document.createElement("div");w.className="who";w.textContent=MODELS[mk].name;
+    const c=document.createElement("div");c.className="content";
+    if(m.error){c.className+=" err";c.textContent=m.content}
+    else if(m.content)c.innerHTML=md(m.content);
+    b.append(w,c);
+  }else{
+    if(m.files&&m.files.length){
+      const row=document.createElement("div");row.className="atts";
+      m.files.forEach(f=>row.append(attFig(f)));b.append(row);
+    }
+    const tx=document.createElement("div");tx.textContent=m.content;b.append(tx);
+  }
+  d.append(a,b);
+  return d;
+}
+const EXT={javascript:"js",js:"js",jsx:"jsx",typescript:"ts",ts:"ts",tsx:"tsx",python:"py",py:"py",html:"html",css:"css",scss:"scss",json:"json",java:"java",csharp:"cs",cs:"cs",cpp:"cpp","c++":"cpp",c:"c",go:"go",rust:"rs",rs:"rs",php:"php",bash:"sh",sh:"sh",shell:"sh",sql:"sql",markdown:"md",md:"md",yaml:"yml",yml:"yml",xml:"xml",lua:"lua",kotlin:"kt",kt:"kt",swift:"swift",ruby:"rb",bat:"bat",csv:"csv",text:"txt",txt:"txt",toml:"toml",ini:"ini"};
+function fileInfo(pre,n){
+  const code=pre.querySelector("code");const text=code?code.textContent:pre.textContent;
+  const cls=((code&&code.className)||"").match(/language-([\w+#-]+)/);
+  const lang=cls?cls[1].toLowerCase():"";
+  let name=null,prevEl=null;
+  const prev=pre.previousElementSibling;
+  if(prev&&!/^PRE$/.test(prev.tagName)){
+    const t=prev.textContent.trim();
+    const m=t.length<140&&t.match(/([A-Za-z0-9_][\w\-./]*\.[A-Za-z0-9]{1,8})\s*[:：]?\s*$/);
+    if(m){name=m[1];if(t.length<=m[1].length+14)prevEl=prev}
+  }
+  if(!name){const m=text.split("\n",2)[0].match(/(?:file(?:name)?|файл)\s*[:=]\s*([\w\-./]+\.\w{1,8})/i);if(m)name=m[1]}
+  const explicit=!!name;
+  if(!name)name="code"+(n>1?"-"+n:"")+"."+(EXT[lang]||"txt");
+  name=name.replace(/^\/+/,"").replace(/\.\.\//g,"");
+  return {name,text,explicit,prevEl,lang};
+}
+function saveBlob(blob,name){
+  const u=URL.createObjectURL(blob);const a=document.createElement("a");
+  a.href=u;a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),4000);
+}
+// простой ZIP без сжатия (чтобы не зависеть от библиотек)
+const CRC=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[i]=c>>>0}return t})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function makeZip(files){
+  const enc=new TextEncoder();const parts=[],cen=[];let off=0;
+  const d=new Date();
+  const dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF;
+  const dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  files.forEach(f=>{
+    const nm=enc.encode(f.name),data=enc.encode(f.text),crc=crc32(data);
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);
+    lh.setUint16(10,dt,true);lh.setUint16(12,dd,true);lh.setUint32(14,crc,true);lh.setUint32(18,data.length,true);lh.setUint32(22,data.length,true);
+    lh.setUint16(26,nm.length,true);lh.setUint16(28,0,true);
+    parts.push(lh.buffer,nm,data);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,0,true);
+    ch.setUint16(12,dt,true);ch.setUint16(14,dd,true);ch.setUint32(16,crc,true);ch.setUint32(20,data.length,true);ch.setUint32(24,data.length,true);
+    ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+    cen.push(ch.buffer,nm);
+    off+=30+nm.length+data.length;
+  });
+  const cenSize=cen.reduce((n,x)=>n+(x.byteLength),0);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cenSize,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cen,end.buffer],{type:"application/zip"});
+}
+const openFiles=new Set();
+function decorate(root){
+  const named=[];let n=0;
+  const mi=Array.prototype.indexOf.call($("wrap").children,root.closest?root.closest(".msg"):null);
+  root.querySelectorAll("pre").forEach(p=>{
+    n++;
+    if(p.querySelector(".pbar")||p.closest(".fcard"))return;
+    const info=fileInfo(p,n);
+    const copyIt=async(btn)=>{try{await navigator.clipboard.writeText(info.text);const o=btn.textContent;btn.textContent="Готово";setTimeout(()=>btn.textContent=o,1200)}catch{}};
+    const saveIt=()=>saveBlob(new Blob([info.text],{type:"text/plain;charset=utf-8"}),info.name);
+    if(info.explicit){
+      // файл: показываем карточкой, содержимое скрыто, пока не нажмёшь «Показать»
+      named.push(info);
+      if(info.prevEl)info.prevEl.style.display="none";
+      const key=mi+":"+info.name+":"+n;
+      const card=document.createElement("div");card.className="fcard"+(openFiles.has(key)?" open":"");
+      const h=document.createElement("div");h.className="fh";
+      const ic=document.createElement("div");ic.className="fic";ic.textContent=((info.name.split(".").pop()||"txt").slice(0,4)).toUpperCase();
+      const fn=document.createElement("div");fn.className="fn";
+      const lines=info.text.split("\n").length;
+      const nb=document.createElement("b");nb.textContent=info.name;
+      const sm=document.createElement("small");sm.textContent=fmtSize(new Blob([info.text]).size)+" · "+lines+" стр.";
+      fn.append(nb,sm);
+      const fa=document.createElement("div");fa.className="fa";
+      const tg=document.createElement("button");tg.textContent=card.classList.contains("open")?"Скрыть":"Показать";
+      const toggle=()=>{const o=card.classList.toggle("open");o?openFiles.add(key):openFiles.delete(key);tg.textContent=o?"Скрыть":"Показать"};
+      tg.onclick=(e)=>{e.stopPropagation();toggle()};
+      const dl=document.createElement("button");dl.textContent="⬇ Скачать";dl.onclick=(e)=>{e.stopPropagation();saveIt()};
+      const cp=document.createElement("button");cp.textContent="Копировать";cp.onclick=(e)=>{e.stopPropagation();copyIt(cp)};
+      fa.append(tg,dl,cp);h.append(ic,fn,fa);h.onclick=toggle;
+      p.parentNode.insertBefore(card,p);card.append(h,p);
+      return;
+    }
+    // обычный фрагмент кода: остаётся в чате, с кнопками
+    const bar=document.createElement("div");bar.className="pbar";
+    const dl=document.createElement("button");dl.className="copy";dl.textContent="⬇ Скачать";dl.title="Скачать как "+info.name;dl.onclick=saveIt;
+    const btn=document.createElement("button");btn.className="copy";btn.textContent="Копировать";btn.onclick=()=>copyIt(btn);
+    bar.append(dl,btn);p.append(bar);
+  });
+  if(named.length>=2&&!root.querySelector(".dlbar")){
+    const seen=new Map();
+    const files=named.map(f=>{const k=seen.get(f.name)||0;seen.set(f.name,k+1);return{name:k?f.name.replace(/(\.[^.]*)?$/,"-"+(k+1)+"$1"):f.name,text:f.text}});
+    const bar=document.createElement("div");bar.className="dlbar";
+    const b=document.createElement("button");b.textContent="⬇ Скачать всё (.zip) · "+files.length+" файла";
+    b.onclick=()=>saveBlob(makeZip(files),"daventra-files.zip");
+    bar.append(b);root.append(bar);
+  }
+}
+function renderMsgs(){
+  msgUrls.forEach(u=>URL.revokeObjectURL(u));msgUrls=[];
+  const w=$("wrap");w.innerHTML="";const c=cur();
+  if(!c||!c.messages.length){
+    const h=document.createElement("div");h.className="hero";
+    h.innerHTML='<div class="logo">D</div><h1>DaventraAI</h1><p>Выбери модель сверху и задай вопрос.</p>';
+    const ch=document.createElement("div");ch.className="chips";
+    SUGGEST.forEach(t=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{$("inp").value=t;send()};ch.append(b)});
+    h.append(ch);w.append(h);return;
+  }
+  c.messages.forEach(m=>{const e=msgEl(m,mkOf(c));w.append(e);decorate(e)});
+  scrollDown(true);
+}
+function render(){renderTop();renderList();renderMsgs()}
+function scrollDown(force){
+  const s=$("msgs");
+  if(force||s.scrollHeight-s.scrollTop-s.clientHeight<160)s.scrollTop=s.scrollHeight;
+}
+
+function setBusy(v){
+  busy=v;const g=$("go");g.classList.toggle("stop",v);g.textContent=v?"■":"↑";g.title=v?"Остановить":"Отправить";
+}
+
+// ===== Вложения: хранятся в IndexedDB браузера у каждого пользователя свои =====
+const MAX_FILES=5, TEXT_CAP=60000, TOTAL_TEXT_CAP=120000, MAX_FILE_MB=20, IMG_MAX=1600;
+const TEXT_EXT=/\.(txt|md|csv|tsv|log|json|xml|ya?ml|toml|ini|html?|css|scss|m?js|cjs|jsx|tsx?|py|java|kt|cs|cpp|c|h|hpp|go|rs|rb|php|swift|lua|sh|bat|sql|gradle|properties|cfg|conf|vue|svelte)$/i;
+const mem=new Map();let idb=null,dbWarned=false,pend=[],msgUrls=[];
+
+function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",4200)}
+function fmtSize(n){if(n==null)return"";if(n<1024)return n+" Б";if(n<1048576)return Math.round(n/1024)+" КБ";if(n<1073741824)return(n/1048576).toFixed(1)+" МБ";return(n/1073741824).toFixed(1)+" ГБ"}
+function idbOpen(){
+  if(idb)return Promise.resolve(idb);
+  return new Promise((res,rej)=>{
+    try{
+      const r=indexedDB.open("daventra",1);
+      r.onupgradeneeded=()=>r.result.createObjectStore("files",{keyPath:"id"});
+      r.onsuccess=()=>{idb=r.result;res(idb)};
+      r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error("blocked"));
+    }catch(e){rej(e)}
+  });
+}
+async function dbPut(rec){
+  try{
+    const db=await idbOpen();
+    await new Promise((res,rej)=>{const t=db.transaction("files","readwrite");t.objectStore("files").put(rec);t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)});
+  }catch(e){
+    mem.set(rec.id,rec);
+    if(!dbWarned){dbWarned=true;toast(e&&e.name==="QuotaExceededError"?"В хранилище браузера не хватает места. Файл будет жить, пока открыта страница.":"Хранилище браузера недоступно. Файлы будут жить, пока открыта страница.")}
+  }
+}
+async function dbGet(id){
+  if(mem.has(id))return mem.get(id);
+  try{
+    const db=await idbOpen();
+    return await new Promise((res,rej)=>{const q=db.transaction("files").objectStore("files").get(id);q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error)});
+  }catch{return null}
+}
+async function dbDel(ids){
+  ids.forEach(i=>mem.delete(i));
+  try{
+    const db=await idbOpen();
+    await new Promise((res)=>{const t=db.transaction("files","readwrite");const st=t.objectStore("files");ids.forEach(i=>st.delete(i));t.oncomplete=res;t.onerror=res;t.onabort=res});
+  }catch{}
+  updateStorage();
+}
+async function updateStorage(){
+  try{const e=await navigator.storage.estimate();$("stor").textContent="Хранилище: "+fmtSize(e.usage)+" из "+fmtSize(e.quota)}catch{$("stor").textContent=""}
+}
+function toDataURL(blob){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)})}
+async function prepImage(file){
+  const bmp=await createImageBitmap(file);
+  const sc=Math.min(1,IMG_MAX/Math.max(bmp.width,bmp.height));
+  const w=Math.max(1,Math.round(bmp.width*sc)),h=Math.max(1,Math.round(bmp.height*sc));
+  const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+  const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,w,h);g.drawImage(bmp,0,0,w,h);
+  return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error("toBlob")),"image/jpeg",0.85));
+}
+let pdfReady=null;
+function loadPdfJs(){
+  if(window.pdfjsLib)return Promise.resolve();
+  return pdfReady||(pdfReady=new Promise((res,rej)=>{
+    const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";res()};
+    s.onerror=()=>{pdfReady=null;rej(new Error("pdfjs"))};document.head.append(s);
+  }));
+}
+async function pdfText(file){
+  await loadPdfJs();
+  const doc=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  let out="";
+  for(let i=1;i<=Math.min(doc.numPages,60);i++){
+    const pg=await doc.getPage(i);const tc=await pg.getTextContent();
+    out+="\n[стр. "+i+"]\n"+tc.items.map(x=>x.str).join(" ");
+    if(out.length>TEXT_CAP)break;
+  }
+  return out.trim();
+}
+async function addFiles(list){
+  if(busy)return;
+  for(const f of list){
+    if(pend.length>=MAX_FILES){toast("Максимум "+MAX_FILES+" файлов за раз.");break}
+    if(f.size>MAX_FILE_MB*1048576){toast(f.name+": больше "+MAX_FILE_MB+" МБ.");continue}
+    try{
+      const id=uid()+Math.random().toString(36).slice(2,6);let rec;
+      if(f.type.startsWith("image/")){
+        if(model!=="pulse"){toast("Vortex не видит фото. Выбери Pulse в меню «Модели».");continue}
+        const blob=await prepImage(f);
+        rec={id,name:f.name||"фото.jpg",type:"image/jpeg",size:blob.size,kind:"image",blob};
+      }else if(f.type==="application/pdf"||/\.pdf$/i.test(f.name)){
+        const t=await pdfText(f);
+        if(!t){toast(f.name+": в PDF нет текста (похоже на скан).");continue}
+        rec={id,name:f.name,type:"application/pdf",size:f.size,kind:"pdf",blob:f,text:t.slice(0,TEXT_CAP),cut:t.length>TEXT_CAP};
+      }else if(TEXT_EXT.test(f.name)||f.type.startsWith("text/")){
+        const t=await f.text();
+        if(t.includes("\u0000")){toast(f.name+": это не текстовый файл.");continue}
+        rec={id,name:f.name,type:f.type||"text/plain",size:f.size,kind:"text",blob:f,text:t.slice(0,TEXT_CAP),cut:t.length>TEXT_CAP};
+      }else{toast(f.name+": такой тип файла пока не поддерживается.");continue}
+      if(rec.cut)toast(f.name+": файл большой, модели уйдут первые "+Math.round(TEXT_CAP/1000)+" тыс. символов.");
+      await dbPut(rec);
+      pend.push({id,name:rec.name,type:rec.type,size:rec.size,kind:rec.kind});
+      renderTray();
+    }catch(e){toast(f.name+": не удалось прочитать файл"+(/pdfjs/.test(e&&e.message)?" (не загрузилась библиотека PDF)":"")+".")}
+  }
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
+  updateStorage();
+}
+function thumb(f,urls,cls){
+  if(f.kind==="image"){
+    const i=document.createElement("img");i.alt=f.name;
+    dbGet(f.id).then(r=>{if(r&&r.blob){const u=URL.createObjectURL(r.blob);urls.push(u);i.src=u;i.onclick=()=>window.open(u,"_blank")}else{i.replaceWith(Object.assign(document.createElement("span"),{className:cls,textContent:"фото удалено"}))}});
+    return i;
+  }
+  const sp=document.createElement("span");sp.className="fi";sp.textContent=f.kind==="pdf"?"PDF":"TXT";return sp;
+}
+let trayUrls=[];
+function renderTray(){
+  trayUrls.forEach(u=>URL.revokeObjectURL(u));trayUrls=[];
+  const t=$("tray");t.innerHTML="";
+  pend.forEach(f=>{
+    const c=document.createElement("div");c.className="chip";
+    c.append(thumb(f,trayUrls,"fi"));
+    const n=document.createElement("span");n.className="cn";n.textContent=f.name+" · "+fmtSize(f.size);
+    const x=document.createElement("button");x.textContent="✕";x.title="Убрать";
+    x.onclick=()=>{pend=pend.filter(p=>p!==f);dbDel([f.id]);renderTray()};
+    c.append(n,x);t.append(c);
+  });
+  t.style.display=pend.length?"flex":"none";
+}
+function attFig(f){
+  if(f.kind==="image")return thumb(f,msgUrls,"fchip");
+  const s=document.createElement("span");s.className="fchip";s.textContent=(f.kind==="pdf"?"PDF · ":"")+f.name+" · "+fmtSize(f.size);return s;
+}
+async function buildHistory(c,mk){
+  const msgs=c.messages.slice(0,-1).filter(m=>!m.error).slice(-40);
+  const last=msgs.length-1;let budget=TOTAL_TEXT_CAP;
+  const out=new Array(msgs.length);
+  for(let i=msgs.length-1;i>=0;i--){   // с конца: свежие файлы первыми попадают в бюджет
+    const m=msgs[i];let content=m.content;const parts=[];
+    if(m.role==="user"&&m.files&&m.files.length){
+      for(const f of m.files){
+        const r=await dbGet(f.id);
+        if(f.kind==="image"){
+          if(i===last&&mk==="pulse"&&r&&r.blob)parts.push({type:"image_url",image_url:{url:await toDataURL(r.blob)}});
+          else content+="\n[Фото: "+f.name+(i===last?" — эта модель не видит картинки]":" — отправлено раньше]");
+        }else{
+          if(!r||!r.text){content+="\n[Файл "+f.name+" недоступен]";continue}
+          if(budget<=0){content+="\n[Файл "+f.name+" не поместился в запрос]";continue}
+          const t=r.text.slice(0,budget);budget-=t.length;
+          content+="\n\n--- Файл: "+f.name+((t.length<r.text.length||r.cut)?" (обрезан)":"")+" ---\n"+t+"\n--- Конец файла ---";
+        }
+      }
+    }
+    out[i]=parts.length?{role:m.role,content:[...parts,{type:"text",text:content}]}:{role:m.role,content};
+  }
+  return out;
+}
+async function puterLoop(stream,onText,signal){
+  for await(const part of stream){
+    if(signal.aborted)break;
+    const t=part&&part.text;
+    if(t&&(!part.type||part.type==="text"))onText(t);
+  }
+}
+async function runPuter(msgs,onText,signal){
+  const stream=await puter.ai.chat(msgs,{model:PUTER_MODELS.pulse.id,stream:true});
+  await puterLoop(stream,onText,signal);
+}
+// запасной способ: картинки передаются отдельным параметром, а диалог одним текстом
+async function runPuterFlat(msgs,onText,signal){
+  const imgs=[];
+  const lines=msgs.map(m=>{
+    let t=m.content;
+    if(Array.isArray(m.content)){t=m.content.filter(p=>p.type==="text").map(p=>p.text).join("\n");m.content.forEach(p=>{if(p.type==="image_url")imgs.push(p.image_url.url)})}
+    return (m.role==="system"?"Инструкция":m.role==="user"?"Пользователь":"Ассистент")+": "+t;
+  });
+  const stream=await puter.ai.chat(lines.join("\n\n")+"\n\nАссистент:",imgs,false,{model:PUTER_MODELS.pulse.id,stream:true});
+  await puterLoop(stream,onText,signal);
+}
+
+async function send(){
+  if(busy){ctrl?.abort();return}
+  const inp=$("inp");let text=inp.value.trim();
+  const files=pend.slice();
+  if(!text&&!files.length)return;
+  const mk=ENABLED.includes(model)?model:ENABLED[0];
+  const hasImg=files.some(f=>f.kind==="image");
+  if(mk!=="pulse"&&hasImg){toast("Vortex не видит фото. Выбери Pulse в меню «Модели» или убери фото.");return}
+  if(mk==="pulse"&&typeof puter==="undefined"){alert("Не загрузилась библиотека Puter. Проверь интернет.");return}
+  if(!text)text=hasImg?"Что на фото?":"Разбери этот файл.";
+  let c=cur();
+  if(!c){c={id:uid(),title:"Новый чат",model:mk,messages:[]};chats.unshift(c);curId=c.id}
+  if(!c.messages.length)c.title=text.slice(0,40);
+  c.model=mk;
+  inp.value="";inp.style.height="auto";pend=[];renderTray();
+  c.messages.push({role:"user",content:text,files:files.map(({id,name,type,size,kind})=>({id,name,type,size,kind}))});
+  const bot={role:"assistant",content:"",model:mk};c.messages.push(bot);
+  save();renderList();renderMsgs();
+  const el=$("wrap").lastElementChild;const out=el.querySelector(".content");
+  out.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';
+  scrollDown(true);
+
+  ctrl=new AbortController();setBusy(true);
+  const signal=ctrl.signal;
+  let raf=0;
+  const paint=()=>{raf=0;out.innerHTML=md(bot.content);decorate(out);scrollDown()};
+  try{
+    const hist=await buildHistory(c,mk);
+    const sys=(mk==="pulse"?PUTER_MODELS:KILO_MODELS)[mk].system;
+    const msgs=[{role:"system",content:sys},...hist];
+    const onText=(t)=>{bot.content+=t;if(!raf)raf=requestAnimationFrame(paint)};
+    if(mk==="pulse"){
+      try{await runPuter(msgs,onText,signal)}
+      catch(e){
+        const withImg=msgs.some(m=>Array.isArray(m.content));
+        if(withImg&&!signal.aborted&&!bot.content)await runPuterFlat(msgs,onText,signal);
+        else throw e;
+      }
+    }else{
+      let thinking=false;
+      await kiloStream(KILO_MODELS[mk].id,msgs,signal,onText,()=>{
+        if(!bot.content&&!thinking){thinking=true;out.innerHTML='<span class="dots"><span></span><span></span><span></span></span> <span style="color:var(--muted)">Думаю…</span>'}
+      });
+    }
+    if(signal.aborted)throw new DOMException("","AbortError");
+    if(!bot.content)throw new Error("Пустой ответ от модели. Попробуй ещё раз.");
+    cancelAnimationFrame(raf);paint();
+  }catch(e){
+    cancelAnimationFrame(raf);
+    if(e.name==="AbortError"){
+      if(bot.content){paint()}else{c.messages.pop();c.messages.pop();inp.value=text;renderMsgs()}
+    }else{
+      bot.content=errText(e);
+      bot.error=true;renderMsgs();
+    }
+  }finally{
+    setBusy(false);ctrl=null;save();inp.focus({preventScroll:true});
+  }
+}
+
+// ui wiring
+function closeSide(){$("side").classList.remove("open");$("shade").classList.remove("open")}
+$("menu").onclick=()=>{$("side").classList.add("open");$("shade").classList.add("open")};
+$("shade").onclick=closeSide;
+$("newChat").onclick=newChat;
+$("go").onclick=send;
+$("mbtn").onclick=(e)=>{e.stopPropagation();$("mpop").classList.contains("open")?closeMenu():openMenu()};
+document.addEventListener("click",(e)=>{if(!$("mm").contains(e.target))closeMenu()});
+document.addEventListener("keydown",(e)=>{if(e.key==="Escape")closeMenu()});
+$("att").onclick=()=>{if(!busy)$("file").click()};
+$("file").onchange=(e)=>{addFiles([...e.target.files]);e.target.value=""};
+document.addEventListener("dragover",(e)=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();document.body.classList.add("dropping")}});
+document.addEventListener("dragleave",(e)=>{if(!e.relatedTarget)document.body.classList.remove("dropping")});
+document.addEventListener("drop",(e)=>{document.body.classList.remove("dropping");if(e.dataTransfer&&e.dataTransfer.files.length){e.preventDefault();addFiles([...e.dataTransfer.files])}});
+const inp=$("inp");
+inp.addEventListener("paste",(e)=>{const fs=[...((e.clipboardData&&e.clipboardData.files)||[])];if(fs.length){e.preventDefault();addFiles(fs)}});
+inp.addEventListener("input",()=>{inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,200)+"px"});
+inp.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey&&!/Mobi|Android/i.test(navigator.userAgent)){e.preventDefault();send()}
+});
+if(!cur()&&chats.length)curId=chats[0].id;
+if(cur())model=mkOf(cur());
+render();updateStorage();
+</script>
+</body>
+</html>
