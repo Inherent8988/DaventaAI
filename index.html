@@ -112,6 +112,8 @@ textarea::placeholder{color:var(--muted)}
 .chip button{background:none;border:0;color:var(--muted);padding:2px 6px;border-radius:6px}.chip button:hover{color:var(--danger)}
 .att{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:none;font-size:20px;color:var(--muted)}
 .att:hover{background:var(--panel2);color:var(--text)}
+.att.on{color:var(--accent);background:var(--panel2)}
+.srch{font-size:12.5px;color:var(--muted);margin-bottom:6px}
 .atts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .atts img{max-width:min(220px,100%);max-height:180px;border-radius:10px;cursor:pointer;display:block}
 .atts .fchip{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px}
@@ -159,6 +161,7 @@ textarea::placeholder{color:var(--muted)}
       <div class="tray" id="tray"></div>
       <div class="box">
         <button class="att" id="att" aria-label="Прикрепить файл" title="Прикрепить фото или файл">📎</button>
+        <button class="att" id="web" aria-label="Поиск в интернете">🌐</button>
         <input type="file" id="file" multiple hidden accept="image/*,application/pdf,text/*,.pdf,.txt,.md,.csv,.tsv,.log,.json,.xml,.yml,.yaml,.toml,.ini,.html,.htm,.css,.scss,.js,.mjs,.cjs,.jsx,.ts,.tsx,.py,.java,.kt,.cs,.cpp,.c,.h,.hpp,.go,.rs,.rb,.php,.swift,.lua,.sh,.bat,.sql,.gradle,.properties,.cfg,.conf,.vue,.svelte">
         <textarea id="inp" rows="1" placeholder="Напиши сообщение…"></textarea>
         <button class="go" id="go" aria-label="Отправить">↑</button>
@@ -177,6 +180,7 @@ textarea::placeholder{color:var(--muted)}
 // Список бесплатных моделей меняется. Если основная перестанет быть бесплатной, сайт сам попробует запасную.
 const KILO_URL = "https://ai-gateway.kilo.ai/api/v1/chat/completions";
 const KILO_KEY = "";                      // необязательно: ключ Kilo, если захочешь
+const SEARCH_PROXY = "https://daventra-search.zamirov157.workers.dev";                  // адрес твоего Cloudflare Worker для поиска (ключ Tavily лежит там). Пусто = поиск без ключа
 const KILO_FALLBACK = "kilo-auto/free";   // запасная модель
 const KILO_MODELS = {
   // vision: модель, которая понимает фото (используется, только когда в сообщение приложено фото)
@@ -264,6 +268,8 @@ function md(text){
   catch{const d=document.createElement("div");d.textContent=text;return d.innerHTML}
 }
 
+try{DOMPurify.addHook("afterSanitizeAttributes",n=>{if(n.tagName==="A"){n.setAttribute("target","_blank");n.setAttribute("rel","noopener noreferrer")}})}catch{}
+
 function newChat(){
   if(busy)return;
   const c=cur(); if(c && !c.messages.length){closeSide();render();return}
@@ -326,7 +332,7 @@ function msgEl(m,mk0){
     const w=document.createElement("div");w.className="who";w.textContent=MODELS[mk].name;
     const c=document.createElement("div");c.className="content";
     if(m.error){c.className+=" err";c.textContent=m.content}
-    else if(m.content)c.innerHTML=md(m.content);
+    else if(m.content)c.innerHTML=srchLabel(m)+md(m.content);
     b.append(w,c);
   }else{
     if(m.files&&m.files.length){
@@ -613,6 +619,30 @@ async function buildHistory(c,mk){
   }
   return out;
 }
+// ===== Поиск в интернете (Tavily, работает прямо из браузера) =====
+let webOn=store.get("dv_web",true);
+const SEARCH_TRIGGER=/(последн|новост|сейчас|актуальн|сегодня|вчера|на данный момент|202\d|цен[аыу]\b|курс|погод|верси|вышел|вышла|вышли|свеж|latest|current|today|news|price)/i;
+const esc=(t)=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function srchLabel(m){return m.searches&&m.searches.length?'<div class="srch">🔎 Искал в интернете: '+m.searches.map(esc).join(" · ")+'</div>':""}
+async function webSearch(q,signal){
+  const headers={"Content-Type":"application/json"};
+  if(!SEARCH_PROXY)headers["X-Tavily-Access-Mode"]="keyless";
+  const r=await fetch(SEARCH_PROXY||"https://api.tavily.com/search",{method:"POST",headers,signal,body:JSON.stringify({query:q.slice(0,300),max_results:5,search_depth:"basic"})});
+  if(!r.ok)throw Object.assign(new Error("search "+r.status),{status:r.status});
+  const j=await r.json();return (j.results||[]).slice(0,5);
+}
+function fmtResults(q,res,err){
+  if(err)return "Поиск в интернете не удался ("+err+"). Ответь по своим знаниям и честно предупреди, что не смог проверить это в интернете.";
+  if(!res.length)return "По запросу «"+q+"» ничего не найдено. Ответь по своим знаниям и честно предупреди, что поиск ничего не дал.";
+  return "Результаты поиска в интернете по запросу «"+q+"»:\n\n"+res.map((x,i)=>(i+1)+". "+x.title+" — "+x.url+"\n"+String(x.content||"").slice(0,500)).join("\n\n")+"\n\nОтветь на вопрос пользователя, опираясь на эти результаты. Укажи источники ссылками в формате [название](адрес). Если результаты не помогают, так и скажи. Больше не ищи.";
+}
+function sysPlus(base){
+  const d=new Date().toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
+  let t=base+" Сегодня "+d+".";
+  if(webOn)t+=" У тебя есть поиск в интернете. Твои знания устарели: после обучения вышло много новых моделей, версий и событий. Если для ответа нужны свежие или проверяемые факты (новости, актуальные версии, цены, даты, события), ответь ТОЛЬКО одной строкой вида [[ПОИСК: короткий запрос]] и больше ничего. Тебе пришлют результаты, и тогда дай ответ со ссылками на источники. Не ищи для приветствий, обычных объяснений, кода и творческих задач.";
+  return t;
+}
+
 async function send(){
   if(busy){ctrl?.abort();return}
   const inp=$("inp");let text=inp.value.trim();
@@ -637,17 +667,58 @@ async function send(){
   ctrl=new AbortController();setBusy(true);
   const signal=ctrl.signal;
   let raf=0;
-  const paint=()=>{raf=0;out.innerHTML=md(bot.content);decorate(out);scrollDown()};
+  const paint=()=>{raf=0;out.innerHTML=srchLabel(bot)+md(bot.content);decorate(out);scrollDown()};
   try{
     const hist=await buildHistory(c,mk);
     const cfg=KILO_MODELS[mk];
-    const msgs=[{role:"system",content:cfg.system},...hist];
-    const onText=(t)=>{bot.content+=t;if(!raf)raf=requestAnimationFrame(paint)};
+    let msgs=[{role:"system",content:sysPlus(cfg.system)},...hist];
     const withImg=msgs.some(m=>Array.isArray(m.content));
-    let thinking=false;
-    await kiloStream(withImg&&cfg.vision?cfg.vision:cfg.id,msgs,signal,onText,()=>{
-      if(!bot.content&&!thinking){thinking=true;out.innerHTML='<span class="dots"><span></span><span></span><span></span></span> <span style="color:var(--muted)">Думаю…</span>'}
-    },cfg.params);
+    const modelId=withImg&&cfg.vision?cfg.vision:cfg.id;
+    const dots='<span class="dots"><span></span><span></span><span></span></span>';
+    const doSearch=async(q)=>{
+      bot.searches=(bot.searches||[]).concat(q);
+      out.innerHTML=srchLabel(bot)+dots+' <span style="color:var(--muted)">Ищу в интернете…</span>';scrollDown();
+      try{return fmtResults(q,await webSearch(q,signal))}
+      catch(e){if(e.name==="AbortError")throw e;return fmtResults(q,null,e.status===429?"лимит поиска исчерпан":"ошибка "+(e.status||e.message))}
+    };
+    // один проход модели; если она ответила меткой [[ПОИСК: ...]], возвращаем запрос и текст не показываем
+    const runOnce=async(mid,m,params,allow)=>{
+      let raw="",held=allow,thinking=false;bot.content="";
+      const P="[[ПОИСК:";
+      const onText=(t)=>{
+        raw+=t;
+        if(held){
+          const tr=raw.trimStart();
+          if(tr.length<P.length?P.startsWith(tr):tr.startsWith(P))return;
+          held=false;bot.content=raw;
+        }else bot.content+=t;
+        if(!raf)raf=requestAnimationFrame(paint);
+      };
+      await kiloStream(mid,m,signal,onText,()=>{
+        if(!bot.content&&!thinking){thinking=true;out.innerHTML=srchLabel(bot)+dots+' <span style="color:var(--muted)">Думаю…</span>'}
+      },params);
+      if(held){
+        const mm=raw.match(/^\s*\[\[ПОИСК:\s*([^\]]+?)\s*\]\]/);
+        if(mm){bot.content="";return mm[1].slice(0,200)}
+        bot.content=raw;
+      }
+      return null;
+    };
+    let searches=0;
+    // вопросы про новое и актуальное ищем сразу, не полагаясь на лёгкую модель
+    if(webOn&&!files.length&&SEARCH_TRIGGER.test(text)){
+      searches++;
+      const info=await doSearch(text);
+      const li=msgs.length-1;
+      msgs=msgs.slice(0,li).concat({role:"user",content:msgs[li].content+"\n\n---\n"+info});
+    }
+    for(;;){
+      const q=await runOnce(modelId,msgs,cfg.params,webOn&&!files.length&&searches<2);
+      if(!q)break;
+      searches++;
+      const info=await doSearch(q);
+      msgs=msgs.concat({role:"assistant",content:"[[ПОИСК: "+q+"]]"},{role:"user",content:info});
+    }
     if(signal.aborted)throw new DOMException("","AbortError");
     if(!bot.content)throw new Error("Пустой ответ от модели. Попробуй ещё раз.");
     cancelAnimationFrame(raf);paint();
@@ -673,6 +744,9 @@ $("go").onclick=send;
 $("mbtn").onclick=(e)=>{e.stopPropagation();$("mpop").classList.contains("open")?closeMenu():openMenu()};
 document.addEventListener("click",(e)=>{if(!$("mm").contains(e.target))closeMenu()});
 document.addEventListener("keydown",(e)=>{if(e.key==="Escape")closeMenu()});
+function renderWeb(){const b=$("web");b.classList.toggle("on",webOn);b.title="Поиск в интернете: "+(webOn?"включён":"выключен");b.setAttribute("aria-pressed",String(webOn))}
+$("web").onclick=()=>{webOn=!webOn;store.set("dv_web",webOn);renderWeb();toast("Поиск в интернете "+(webOn?"включён":"выключен"))};
+renderWeb();
 $("att").onclick=()=>{if(!busy)$("file").click()};
 $("file").onchange=(e)=>{addFiles([...e.target.files]);e.target.value=""};
 document.addEventListener("dragover",(e)=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();document.body.classList.add("dropping")}});
