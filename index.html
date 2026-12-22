@@ -184,7 +184,7 @@ const SEARCH_PROXY = "https://daventra-search.zamirov157.workers.dev";          
 const KILO_FALLBACK = "kilo-auto/free";   // запасная модель
 const KILO_MODELS = {
   // vision: модель, которая понимает фото (используется, только когда в сообщение приложено фото)
-  pulse:  {id:"nvidia/nemotron-3.5-lightning:free", vision:"nvidia/nemotron-3.5-super-vl:free", params:{temperature:1.0,top_p:0.95}, system:"Ты Daventra Pulse 1, быстрый ИИ-ассистент из семейства DaventraAI. Отвечай кратко и по существу, на языке пользователя. Всегда отвечай именно на последнее сообщение пользователя и учитывай предыдущий разговор; не повторяй свои прежние ответы. Не называй, какая модель или компания стоит под капотом: ты Daventra Pulse 1. Если тебя просят создать файл или проект, оформляй каждый файл отдельным блоком кода, а прямо перед блоком отдельной строкой пиши только имя файла, например: **index.html**. Сайт покажет такой файл карточкой с кнопкой скачивания, а содержимое в чате не покажет, поэтому после файлов коротко опиши, что сделано, и не пересказывай код. Если просят просто показать или объяснить код, пиши его обычным блоком кода без имени файла."},
+  pulse:  {id:"nvidia/nemotron-3.5-lightning:free", vision:"nvidia/nemotron-3.5-super-vl:free", params:{temperature:1.0,top_p:0.95}, wait:20000, backups:["kilo-auto/free","nvidia/nemotron-3-ultra-550b-a55b:free"], system:"Ты Daventra Pulse 1, быстрый ИИ-ассистент из семейства DaventraAI. Отвечай кратко и по существу, на языке пользователя. Всегда отвечай именно на последнее сообщение пользователя и учитывай предыдущий разговор; не повторяй свои прежние ответы. Не называй, какая модель или компания стоит под капотом: ты Daventra Pulse 1. Если тебя просят создать файл или проект, оформляй каждый файл отдельным блоком кода, а прямо перед блоком отдельной строкой пиши только имя файла, например: **index.html**. Сайт покажет такой файл карточкой с кнопкой скачивания, а содержимое в чате не покажет, поэтому после файлов коротко опиши, что сделано, и не пересказывай код. Если просят просто показать или объяснить код, пиши его обычным блоком кода без имени файла."},
   vortex: {id:"nvidia/nemotron-3-ultra-550b-a55b:free", system:"Ты Daventra Vortex 1, мощный ИИ-ассистент из семейства DaventraAI для сложных задач: код, математика, анализ, длинные тексты. Рассуждай аккуратно, отвечай подробно и структурно, на языке пользователя. Не называй, какая модель или компания стоит под капотом: ты Daventra Vortex 1. Если тебя просят создать файл или проект, оформляй каждый файл отдельным блоком кода, а прямо перед блоком отдельной строкой пиши только имя файла, например: **index.html**. Сайт покажет такой файл карточкой с кнопкой скачивания, а содержимое в чате не покажет, поэтому после файлов коротко опиши, что сделано, и не пересказывай код. Если просят просто показать или объяснить код, пиши его обычным блоком кода без имени файла."},
 };
 // =======================
@@ -219,16 +219,32 @@ const cur = ()=>chats.find(c=>c.id===curId);
 const save = ()=>{store.set("dv_chats",chats.slice(0,60));store.set("dv_cur",curId);store.set("dv_model",model)};
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
-async function kiloStream(modelId,msgs,signal,onText,onThink,params){
+// Пробуем модели по очереди: если основная молчит, зависла или вернула ошибку, отвечает запасная
+async function kiloStream(modelId,msgs,signal,onText,onThink,params,backups,wait){
+  const ids=[...new Set([modelId,...(backups||[KILO_FALLBACK])])];
+  let lastErr=null;
+  for(const id of ids){
+    let got=false;
+    const own=new AbortController();
+    const stop=()=>own.abort();
+    signal.addEventListener("abort",stop);
+    let timer=setTimeout(stop,wait||90000);   // сколько ждать первые слова ответа
+    try{
+      await kiloOnce(id,msgs,own.signal,(t)=>{if(!got){got=true;clearTimeout(timer)}onText(t)},onThink,id===modelId?params:null);
+      if(got)return;
+      lastErr=new Error("Пустой ответ от модели. Попробуй ещё раз.");
+    }catch(e){
+      if(signal.aborted||got)throw e;   // нажали «стоп» или ответ оборвался на середине
+      lastErr=e.name==="AbortError"?new Error("Модель не отвечает. Попробуй ещё раз."):e;
+      if(e.message==="Failed to fetch")throw e;
+    }finally{clearTimeout(timer);signal.removeEventListener("abort",stop)}
+  }
+  throw lastErr;
+}
+async function kiloOnce(id,msgs,signal,onText,onThink,params){
   const headers={"Content-Type":"application/json"};
   if(KILO_KEY)headers.Authorization="Bearer "+KILO_KEY;
-  let res=null;
-  for(const id of [modelId,KILO_FALLBACK]){
-    res=await fetch(KILO_URL,{method:"POST",headers,signal,body:JSON.stringify({model:id,stream:true,messages:msgs,...(params||{})})});
-    if(res.ok)break;
-    // основная модель могла стать платной или пропасть: пробуем запасную
-    if(![400,402,403,404,410].includes(res.status)&&res.status<500)break;
-  }
+  const res=await fetch(KILO_URL,{method:"POST",headers,signal,body:JSON.stringify({model:id,stream:true,messages:msgs,...(params||{})})});
   if(!res.ok){
     let extra="";
     try{const j=await res.json();const e=j.error;extra=typeof e==="string"?e:(e&&e.message)||""}catch{}
@@ -243,11 +259,11 @@ async function kiloStream(modelId,msgs,signal,onText,onThink,params){
       const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
       if(!line.startsWith("data:"))continue;
       const d=line.slice(5).trim();if(d==="[DONE]")continue;
-      try{
-        const dl=JSON.parse(d).choices?.[0]?.delta||{};
-        if(dl.content)onText(dl.content);
-        else if(dl.reasoning_content||dl.reasoning)onThink();
-      }catch{}
+      let j;try{j=JSON.parse(d)}catch{continue}
+      if(j.error)throw new Error("Ошибка модели: "+(j.error.message||j.error));
+      const dl=j.choices?.[0]?.delta||{};
+      if(dl.content)onText(dl.content);
+      else if(dl.reasoning_content||dl.reasoning)onThink();
     }
   }
 }
@@ -622,6 +638,7 @@ async function buildHistory(c,mk){
 // ===== Поиск в интернете (Tavily, работает прямо из браузера) =====
 let webOn=store.get("dv_web",true);
 const SEARCH_TRIGGER=/(последн|новост|сейчас|актуальн|сегодня|вчера|на данный момент|202\d|цен[аыу]\b|курс|погод|верси|вышел|вышла|вышли|свеж|latest|current|today|news|price)/i;
+const DATE_QUESTION=/как(ой|ое|ая)\s+((сейчас|сегодня)\s+)?(год|число|дата|день|месяц)(\s+(сейчас|сегодня|недели|идёт|идет))*\s*[?!.]*$/i;
 const esc=(t)=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function srchLabel(m){return m.searches&&m.searches.length?'<div class="srch">🔎 Искал в интернете: '+m.searches.map(esc).join(" · ")+'</div>':""}
 async function webSearch(q,signal){
@@ -638,7 +655,7 @@ function fmtResults(q,res,err){
 }
 function sysPlus(base){
   const d=new Date().toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
-  let t=base+" Сегодня "+d+".";
+  let t=base+" Сегодня "+d+". Это точная дата с устройства пользователя: называй именно её и не бери текущую дату из результатов поиска.";
   if(webOn)t+=" У тебя есть поиск в интернете. Твои знания устарели: после обучения вышло много новых моделей, версий и событий. Если для ответа нужны свежие или проверяемые факты (новости, актуальные версии, цены, даты, события), ответь ТОЛЬКО одной строкой вида [[ПОИСК: короткий запрос]] и больше ничего. Тебе пришлют результаты, и тогда дай ответ со ссылками на источники. Не ищи для приветствий, обычных объяснений, кода и творческих задач.";
   return t;
 }
@@ -696,7 +713,7 @@ async function send(){
       };
       await kiloStream(mid,m,signal,onText,()=>{
         if(!bot.content&&!thinking){thinking=true;out.innerHTML=srchLabel(bot)+dots+' <span style="color:var(--muted)">Думаю…</span>'}
-      },params);
+      },params,withImg?null:cfg.backups,withImg?null:cfg.wait);
       if(held){
         const mm=raw.match(/^\s*\[\[ПОИСК:\s*([^\]]+?)\s*\]\]/);
         if(mm){bot.content="";return mm[1].slice(0,200)}
@@ -706,7 +723,7 @@ async function send(){
     };
     let searches=0;
     // вопросы про новое и актуальное ищем сразу, не полагаясь на лёгкую модель
-    if(webOn&&!files.length&&SEARCH_TRIGGER.test(text)){
+    if(webOn&&!files.length&&SEARCH_TRIGGER.test(text)&&!DATE_QUESTION.test(text)){
       searches++;
       const info=await doSearch(text);
       const li=msgs.length-1;
