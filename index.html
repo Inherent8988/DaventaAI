@@ -180,7 +180,7 @@ const KILO_KEY = "";                      // необязательно: клю�
 const KILO_FALLBACK = "kilo-auto/free";   // запасная модель
 const KILO_MODELS = {
   // vision: модель, которая понимает фото (используется, только когда в сообщение приложено фото)
-  pulse:  {id:"nvidia/nemotron-3.5-lightning:free", vision:"nvidia/nemotron-3.5-super-vl:free", system:"Ты Daventra Pulse 1, быстрый ИИ-ассистент из семейства DaventraAI. Отвечай коротко и по делу, на языке пользователя. Не называй, какая модель или компания стоит под капотом: ты Daventra Pulse 1. Если тебя просят создать файл или проект, оформляй каждый файл отдельным блоком кода, а прямо перед блоком отдельной строкой пиши только имя файла, например: **index.html**. Сайт покажет такой файл карточкой с кнопкой скачивания, а содержимое в чате не покажет, поэтому после файлов коротко опиши, что сделано, и не пересказывай код. Если просят просто показать или объяснить код, пиши его обычным блоком кода без имени файла."},
+  pulse:  {id:"nvidia/nemotron-3.5-lightning:free", vision:"nvidia/nemotron-3.5-super-vl:free", params:{temperature:1.0,top_p:0.95}, system:"Ты Daventra Pulse 1, быстрый ИИ-ассистент из семейства DaventraAI. Отвечай кратко и по существу, на языке пользователя. Всегда отвечай именно на последнее сообщение пользователя и учитывай предыдущий разговор; не повторяй свои прежние ответы. Не называй, какая модель или компания стоит под капотом: ты Daventra Pulse 1. Если тебя просят создать файл или проект, оформляй каждый файл отдельным блоком кода, а прямо перед блоком отдельной строкой пиши только имя файла, например: **index.html**. Сайт покажет такой файл карточкой с кнопкой скачивания, а содержимое в чате не покажет, поэтому после файлов коротко опиши, что сделано, и не пересказывай код. Если просят просто показать или объяснить код, пиши его обычным блоком кода без имени файла."},
   vortex: {id:"nvidia/nemotron-3-ultra-550b-a55b:free", system:"Ты Daventra Vortex 1, мощный ИИ-ассистент из семейства DaventraAI для сложных задач: код, математика, анализ, длинные тексты. Рассуждай аккуратно, отвечай подробно и структурно, на языке пользователя. Не называй, какая модель или компания стоит под капотом: ты Daventra Vortex 1. Если тебя просят создать файл или проект, оформляй каждый файл отдельным блоком кода, а прямо перед блоком отдельной строкой пиши только имя файла, например: **index.html**. Сайт покажет такой файл карточкой с кнопкой скачивания, а содержимое в чате не покажет, поэтому после файлов коротко опиши, что сделано, и не пересказывай код. Если просят просто показать или объяснить код, пиши его обычным блоком кода без имени файла."},
 };
 // =======================
@@ -215,12 +215,12 @@ const cur = ()=>chats.find(c=>c.id===curId);
 const save = ()=>{store.set("dv_chats",chats.slice(0,60));store.set("dv_cur",curId);store.set("dv_model",model)};
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
-async function kiloStream(modelId,msgs,signal,onText,onThink){
+async function kiloStream(modelId,msgs,signal,onText,onThink,params){
   const headers={"Content-Type":"application/json"};
   if(KILO_KEY)headers.Authorization="Bearer "+KILO_KEY;
   let res=null;
   for(const id of [modelId,KILO_FALLBACK]){
-    res=await fetch(KILO_URL,{method:"POST",headers,signal,body:JSON.stringify({model:id,stream:true,messages:msgs})});
+    res=await fetch(KILO_URL,{method:"POST",headers,signal,body:JSON.stringify({model:id,stream:true,messages:msgs,...(params||{})})});
     if(res.ok)break;
     // основная модель могла стать платной или пропасть: пробуем запасную
     if(![400,402,403,404,410].includes(res.status)&&res.status<500)break;
@@ -647,7 +647,7 @@ async function send(){
     let thinking=false;
     await kiloStream(withImg&&cfg.vision?cfg.vision:cfg.id,msgs,signal,onText,()=>{
       if(!bot.content&&!thinking){thinking=true;out.innerHTML='<span class="dots"><span></span><span></span><span></span></span> <span style="color:var(--muted)">Думаю…</span>'}
-    });
+    },cfg.params);
     if(signal.aborted)throw new DOMException("","AbortError");
     if(!bot.content)throw new Error("Пустой ответ от модели. Попробуй ещё раз.");
     cancelAnimationFrame(raf);paint();
